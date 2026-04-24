@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>函数绘图器</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #333;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        /* 头部样式 */
+        .header {
+            background-color: #f9a825;
+            color: #333;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            font-size: 20px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        
+        .header .nav {
+            display: flex;
+            align-items: center;
+        }
+        
+        .header .nav span {
+            font-size: 13px;
+            color: #555;
+        }
+        
+        /* 内容区域 */
+        .content {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+        
+        /* 输入面板 */
+        .input-panel {
+            width: 320px;
+            background-color: white;
+            padding: 20px;
+            border-right: 1px solid #e0e0e0;
+            overflow-y: auto;
+            box-shadow: 2px 0 4px rgba(0,0,0,0.05);
+        }
+        
+        .input-panel h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 20px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        /* 函数输入区域 */
+        .function-input {
+            margin-bottom: 25px;
+        }
+        
+        .function-input label {
+            display: block;
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        
+        .function-input input {
+            width: 100%;
+            padding: 10px;
+            font-size: 14px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: 'Courier New', Courier, monospace;
+            transition: border-color 0.3s ease;
+        }
+        
+        .function-input input:focus {
+            outline: none;
+            border-color: #f9a825;
+            box-shadow: 0 0 0 2px rgba(249, 168, 37, 0.1);
+        }
+        
+        /* 定义域输入 */
+        .domain-input {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+        
+        .domain-input input {
+            flex: 1;
+            padding: 8px;
+            font-size: 13px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            transition: border-color 0.3s ease;
+        }
+        
+        .domain-input input:focus {
+            outline: none;
+            border-color: #f9a825;
+            box-shadow: 0 0 0 2px rgba(249, 168, 37, 0.1);
+        }
+        
+        .domain-input span {
+            font-size: 13px;
+            color: #666;
+            white-space: nowrap;
+        }
+        
+        /* 坐标轴控制 */
+        .axis-controls {
+            margin-bottom: 25px;
+        }
+        
+        .axis-controls h4 {
+            font-size: 14px;
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .axis-buttons {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        
+        .axis-buttons button {
+            flex: 1;
+            padding: 6px 12px;
+            font-size: 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: white;
+            color: #333;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .axis-buttons button:hover {
+            border-color: #f9a825;
+        }
+        
+        .axis-buttons button.active {
+            background-color: #f9a825;
+            color: white;
+            border-color: #f9a825;
+        }
+        
+        /* 函数列表 */
+        #functionList {
+            margin-bottom: 20px;
+        }
+        
+        .function-item {
+            background-color: #f9f9f9;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        .function-item:hover {
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        
+        .function-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .function-header span {
+            font-size: 13px;
+            font-weight: 500;
+            color: #333;
+        }
+        
+        .remove-function {
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: #999;
+            cursor: pointer;
+            padding: 0;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+        
+        .remove-function:hover {
+            background-color: #f0f0f0;
+            color: #e74c3c;
+        }
+        
+        /* 添加函数按钮 */
+        .add-function {
+            margin-top: 20px;
+        }
+        
+        .add-function button {
+            width: 100%;
+            padding: 10px;
+            font-size: 14px;
+            background-color: #f9a825;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            font-weight: 500;
+        }
+        
+        .add-function button:hover {
+            background-color: #f57c00;
+        }
+        
+        /* 函数求值 */
+        .function-evaluator {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e0e0e0;
+        }
+        
+        .function-evaluator h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .evaluator-inputs {
+            margin-bottom: 15px;
+        }
+        
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .input-group label {
+            font-size: 14px;
+            color: #666;
+            white-space: nowrap;
+            font-weight: 500;
+        }
+        
+        .input-group input {
+            flex: 1;
+            padding: 8px;
+            font-size: 13px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            transition: border-color 0.3s ease;
+        }
+        
+        .input-group input:focus {
+            outline: none;
+            border-color: #f9a825;
+            box-shadow: 0 0 0 2px rgba(249, 168, 37, 0.1);
+        }
+        
+        .input-group button {
+            padding: 8px 12px;
+            font-size: 12px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+            font-weight: 500;
+        }
+        
+        .input-group button:hover {
+            background-color: #45a049;
+        }
+        
+        .evaluation-result {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #f9f9f9;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            min-height: 40px;
+            font-size: 13px;
+            color: #333;
+        }
+        
+        /* 可视化面板 */
+        .visualization-panel {
+            flex: 1;
+            position: relative;
+            background-color: white;
+            overflow: hidden;
+        }
+        
+        .chart-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .three-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+        
+        /* 错误信息 */
+        .error {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: #e74c3c;
+            background-color: rgba(255,255,255,0.95);
+            padding: 12px 16px;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            z-index: 1000;
+            font-size: 13px;
+            border-left: 4px solid #e74c3c;
+        }
+        
+        /* 坐标信息 */
+        .coordinate-info {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            background-color: rgba(255,255,255,0.95);
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            z-index: 1000;
+            border: 1px solid #e0e0e0;
+        }
+        
+        /* 回到原点按钮 */
+        .back-to-origin {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            padding: 8px 16px;
+            font-size: 12px;
+            background-color: #f9a825;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            z-index: 1000;
+            transition: background-color 0.3s ease;
+            font-weight: 500;
+        }
+        
+        .back-to-origin:hover {
+            background-color: #f57c00;
+        }
+        
+        /* 可视化按钮 */
+        .visualize-button {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            padding: 8px 16px;
+            font-size: 12px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            z-index: 1000;
+            transition: background-color 0.3s ease;
+            font-weight: 500;
+        }
+        
+        .visualize-button:hover {
+            background-color: #45a049;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .input-panel {
+                width: 280px;
+            }
+            
+            .header h1 {
+                font-size: 18px;
+            }
+            
+            .header .nav span {
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>函数绘图器</h1>
+            <div class="nav">
+                <span>最好用的函数画图网站，免费，在线，免登录</span>
+            </div>
+        </div>
+        
+        <div class="content">
+            <div class="input-panel">
+                <h3>函数输入</h3>
+                <div class="domain-input">
+                    <input type="number" id="domainMin" placeholder="最小值" value="-10">
+                    <span>≤ x ≤</span>
+                    <input type="number" id="domainMax" placeholder="最大值" value="10">
+                </div>
+                <div class="axis-controls">
+                    <h4>X轴:</h4>
+                    <div class="axis-buttons">
+                        <button class="active" onclick="setAxisType('x', 'linear')">线性</button>
+                        <button onclick="setAxisType('x', 'logarithmic')">对数</button>
+                    </div>
+                    <h4>Y轴:</h4>
+                    <div class="axis-buttons">
+                        <button class="active" onclick="setAxisType('y', 'linear')">线性</button>
+                        <button onclick="setAxisType('y', 'logarithmic')">对数</button>
+                    </div>
+                </div>
+                <div id="functionList">
+                    <div class="function-item">
+                        <div class="function-header">
+                            <span>函数 1</span>
+                            <button class="remove-function" onclick="removeFunction(0)">×</button>
+                        </div>
+                        <div class="function-input">
+                            <label>y1 =</label>
+                            <input type="text" class="function-expression" value="x^2" data-index="0">
+                        </div>
+                    </div>
+                </div>
+                <div class="add-function">
+                    <button onclick="addFunction()">+ 添加新函数</button>
+                </div>
+                
+                <div class="function-evaluator">
+                    <h3>函数求值</h3>
+                    <div class="evaluator-inputs">
+                        <div class="input-group">
+                            <label for="xInput">x =</label>
+                            <input type="number" id="xInput" placeholder="输入x值">
+                            <button onclick="evaluateFunction('x')">计算y</button>
+                        </div>
+                        <div class="input-group">
+                            <label for="yInput">y =</label>
+                            <input type="number" id="yInput" placeholder="输入y值">
+                            <button onclick="evaluateFunction('y')">计算x</button>
+                        </div>
+                    </div>
+                    <div id="evaluationResult" class="evaluation-result"></div>
+                </div>
+            </div>
+            
+            <div class="visualization-panel">
+                <button class="visualize-button" onclick="visualizeFunction()">可视化</button>
+                <div id="chartContainer" class="chart-container"></div>
+                <div id="threeContainer" class="three-container"></div>
+                <div id="errorMessage" class="error"></div>
+                <div id="coordinateInfo" class="coordinate-info">(0, 0)</div>
+                <button class="back-to-origin" onclick="resetView()">回到原点</button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>
